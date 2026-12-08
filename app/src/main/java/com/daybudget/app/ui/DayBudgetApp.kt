@@ -303,7 +303,7 @@ fun DayBudgetApp(
                         modifier = Modifier.fillMaxWidth()
                     ) {
                         Text(
-                            text = "لا توجد مهام كبرى لهذا اليوم بعد. اضغط "مهمة جديدة" للتخطيط.",
+                         text = "لا توجد مهام كبرى لهذا اليوم بعد. اضغط «مهمة جديدة» للتخطيط.",
                             color = palette.textSecondary,
                             fontSize = 13.sp,
                             modifier = Modifier.padding(18.dp)
