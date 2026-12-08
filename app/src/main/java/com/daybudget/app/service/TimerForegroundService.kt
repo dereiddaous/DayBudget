@@ -18,7 +18,8 @@ import java.util.Locale
 class TimerForegroundService : Service() {
 
     companion object {
-        const val CHANNEL_TIMER = "daybudget_live_timer"
+        // قناة جديدة بأولوية متوسطة صامتة لضمان ظهور العد التنازلي في شريط التنبيهات فوق كل التطبيقات
+        const val CHANNEL_TIMER = "daybudget_live_timer_v2"
         const val NOTIFICATION_ID = 1001
 
         const val ACTION_START = "ACTION_START"
@@ -27,6 +28,7 @@ class TimerForegroundService : Service() {
         const val ACTION_ADD_15M = "ACTION_ADD_15M"
 
         const val EXTRA_TASK_ID = "EXTRA_TASK_ID"
+        const val EXTRA_DATE_KEY = "EXTRA_DATE_KEY"
         const val EXTRA_TASK_TITLE = "EXTRA_TASK_TITLE"
         const val EXTRA_DURATION_MILLIS = "EXTRA_DURATION_MILLIS"
     }
@@ -43,9 +45,10 @@ class TimerForegroundService : Service() {
         when (intent?.action) {
             ACTION_START -> {
                 val id = intent.getStringExtra(EXTRA_TASK_ID) ?: return START_NOT_STICKY
+                val dateKey = intent.getStringExtra(EXTRA_DATE_KEY) ?: ""
                 val title = intent.getStringExtra(EXTRA_TASK_TITLE) ?: "جلسة تركيز"
                 val duration = intent.getLongExtra(EXTRA_DURATION_MILLIS, 15 * 60_000L)
-                startNewTimer(id, title, duration)
+                startNewTimer(id, dateKey, title, duration)
             }
             ACTION_TOGGLE_PAUSE -> togglePause()
             ACTION_COMPLETE -> completeCurrentTask()
@@ -54,13 +57,15 @@ class TimerForegroundService : Service() {
         return START_STICKY
     }
 
-    private fun startNewTimer(taskId: String, title: String, durationMillis: Long) {
+    private fun startNewTimer(taskId: String, dateKey: String, title: String, durationMillis: Long) {
         val now = System.currentTimeMillis()
         val endEpoch = now + durationMillis
 
+        // لا نجبر المستخدم على وضع ملء الشاشة ليتمكن من الخروج ومراقبة العد من الإشعار مباشرة
         TimerController.updateState {
             it.copy(
                 taskId = taskId,
+                dateKey = dateKey,
                 taskTitle = title,
                 totalPlannedMillis = durationMillis,
                 remainingMillis = durationMillis,
@@ -68,7 +73,7 @@ class TimerForegroundService : Service() {
                 endTimeEpochMillis = endEpoch,
                 isRunning = true,
                 isPaused = false,
-                isFullScreen = true
+                isFullScreen = false
             )
         }
 
@@ -168,7 +173,7 @@ class TimerForegroundService : Service() {
         }
 
         if (current.taskId.isNotEmpty()) {
-            TimerController.emitCompletion(current.taskId, finalElapsed)
+            TimerController.emitCompletion(current.taskId, current.dateKey, finalElapsed)
         }
         TimerController.reset()
         stopForeground(STOP_FOREGROUND_REMOVE)
@@ -203,8 +208,11 @@ class TimerForegroundService : Service() {
             .setSmallIcon(android.R.drawable.ic_lock_idle_alarm)
             .setContentTitle(title)
             .setOngoing(true)
+            .setSilent(true)
             .setOnlyAlertOnce(true)
+            .setCategory(NotificationCompat.CATEGORY_PROGRESS)
             .setVisibility(NotificationCompat.VISIBILITY_PUBLIC)
+            .setForegroundServiceBehavior(NotificationCompat.FOREGROUND_SERVICE_IMMEDIATE)
             .setContentIntent(openAppIntent)
             .addAction(0, if (isPaused) "استئناف" else "إيقاف مؤقت", pauseIntent)
             .addAction(0, "أنجزتها ✓", completeIntent)
@@ -214,7 +222,7 @@ class TimerForegroundService : Service() {
                 .setUsesChronometer(true)
                 .setChronometerCountDown(true)
                 .setWhen(endEpochMillis)
-                .setContentText("العد التنازلي قيد التشغيل")
+                .setContentText("العد التنازلي جارٍ الآن")
         } else {
             builder
                 .setUsesChronometer(false)
@@ -254,9 +262,12 @@ class TimerForegroundService : Service() {
     private fun createChannel() {
         val channel = NotificationChannel(
             CHANNEL_TIMER,
-            "العد التنازلي الحي",
-            NotificationManager.IMPORTANCE_LOW
+            "العد التنازلي في شريط التنبيهات",
+            NotificationManager.IMPORTANCE_DEFAULT
         ).apply {
+            setSound(null, null)
+            enableVibration(false)
+            setShowBadge(false)
             lockscreenVisibility = Notification.VISIBILITY_PUBLIC
         }
         notificationManager.createNotificationChannel(channel)

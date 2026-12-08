@@ -30,7 +30,7 @@
             android:foregroundServiceType="specialUse">
             <property
                 android:name="android.app.PROPERTY_SPECIAL_USE_FGS_SUBTYPE"
-                android:value="Live countdown timer for active user task" />
+                android:value="Live countdown timer in notification bar" />
         </service>
 
         <receiver
